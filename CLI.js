@@ -119,8 +119,20 @@ program
         console.log(chalk.cyan(`${index + 1}. ${shop.name}`));
         console.log(`   Domain: ${shop.domain}`);
         console.log(`   Token: ${chalk.gray('***' + shop.accessToken.slice(-4))}`);
-        if (shop.protected) {
-          console.log(`   ${chalk.yellow('⚠ Protected')}`);
+        
+        const flags = [];
+        if (shop.protected !== false) {
+          flags.push(chalk.yellow('Protected'));
+        }
+        if (shop.defaultSource) {
+          flags.push(chalk.green('Default Source'));
+        }
+        if (shop.defaultTarget) {
+          flags.push(chalk.blue('Default Target'));
+        }
+        
+        if (flags.length > 0) {
+          console.log(`   ${flags.join(' | ')}`);
         }
         console.log();
       });
@@ -133,8 +145,8 @@ program
 program
   .command('sync')
   .description('Sync products between shops')
-  .requiredOption('-s, --source <shop>', 'Source shop name')
-  .requiredOption('-t, --target <shop>', 'Target shop name')
+  .option('-s, --source <shop>', 'Source shop name (uses default if not specified)')
+  .option('-t, --target <shop>', 'Target shop name (uses default if not specified)')
   .option('-l, --limit <number>', 'Limit number of products to sync', parseInt)
   .option('-v, --verbose', 'Show detailed output', false)
   .action(async (options) => {
@@ -149,34 +161,45 @@ program
         process.exit(1);
       }
 
-      const sourceShop = config.shops.find(s => s.name === options.source);
-      const targetShop = config.shops.find(s => s.name === options.target);
-
-      if (!sourceShop) {
-        spinner.fail(`Source shop "${options.source}" not found`);
-        process.exit(1);
-      }
-
-      if (!targetShop) {
-        spinner.fail(`Target shop "${options.target}" not found`);
-        process.exit(1);
-      }
-
-      if (targetShop.protected) {
-        spinner.stop();
-        const { confirmSync } = await inquirer.prompt([
-          {
-            type: 'confirm',
-            name: 'confirmSync',
-            message: chalk.yellow(`Target shop "${targetShop.name}" is protected. Continue with sync?`),
-            default: false
-          }
-        ]);
-
-        if (!confirmSync) {
-          console.log(chalk.yellow('Sync cancelled'));
-          process.exit(0);
+      // Find source shop - use default if not specified
+      let sourceShop;
+      if (options.source) {
+        sourceShop = config.shops.find(s => s.name === options.source);
+        if (!sourceShop) {
+          spinner.fail(`Source shop "${options.source}" not found`);
+          process.exit(1);
         }
+      } else {
+        sourceShop = config.shops.find(s => s.defaultSource);
+        if (!sourceShop) {
+          spinner.fail('No source shop specified and no default source configured');
+          console.log(chalk.gray('Use -s to specify a source shop or set defaultSource: true in config'));
+          process.exit(1);
+        }
+      }
+
+      // Find target shop - use default if not specified
+      let targetShop;
+      if (options.target) {
+        targetShop = config.shops.find(s => s.name === options.target);
+        if (!targetShop) {
+          spinner.fail(`Target shop "${options.target}" not found`);
+          process.exit(1);
+        }
+      } else {
+        targetShop = config.shops.find(s => s.defaultTarget);
+        if (!targetShop) {
+          spinner.fail('No target shop specified and no default target configured');
+          console.log(chalk.gray('Use -t to specify a target shop or set defaultTarget: true in config'));
+          process.exit(1);
+        }
+      }
+
+      // Check if target shop is protected (default is true if not explicitly set to false)
+      if (targetShop.protected !== false) {
+        spinner.fail(`Cannot sync to protected shop "${targetShop.name}"`);
+        console.log(chalk.red('Target shop is protected. Set "protected: false" in config to allow writes.'));
+        process.exit(1);
       }
 
       spinner.text = 'Starting sync...';
@@ -187,7 +210,7 @@ program
         spinner
       });
 
-      spinner.succeed('Sync completed');
+      spinner.succeed(`Sync completed: ${sourceShop.name} → ${targetShop.name}`);
 
       console.log('\n' + chalk.bold('Sync Summary:'));
       console.log(`  Products fetched: ${result.fetched}`);
