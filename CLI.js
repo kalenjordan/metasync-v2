@@ -3,9 +3,10 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
 import inquirer from 'inquirer';
-import ora from 'ora';
 import { readConfig, writeConfig, getConfigPath } from './lib/config.js';
 import { syncProducts } from './lib/sync.js';
+import { createShopifyClient } from './lib/shopify.js';
+import { GET_PRODUCTS } from './lib/graphql/productQueries.js';
 
 const program = new Command();
 
@@ -150,13 +151,11 @@ program
   .option('-l, --limit <number>', 'Limit number of products to sync', parseInt)
   .option('-v, --verbose', 'Show detailed output', false)
   .action(async (options) => {
-    const spinner = ora('Loading configuration...').start();
-    
     try {
       const config = await readConfig();
       
       if (!config.shops || config.shops.length === 0) {
-        spinner.fail('No shops configured');
+        console.error(chalk.red('No shops configured'));
         console.log(chalk.gray('Use "metasync add-shop" to configure shops first.'));
         process.exit(1);
       }
@@ -166,13 +165,13 @@ program
       if (options.source) {
         sourceShop = config.shops.find(s => s.name === options.source);
         if (!sourceShop) {
-          spinner.fail(`Source shop "${options.source}" not found`);
+          console.error(chalk.red(`Source shop "${options.source}" not found`));
           process.exit(1);
         }
       } else {
         sourceShop = config.shops.find(s => s.defaultSource);
         if (!sourceShop) {
-          spinner.fail('No source shop specified and no default source configured');
+          console.error(chalk.red('No source shop specified and no default source configured'));
           console.log(chalk.gray('Use -s to specify a source shop or set defaultSource: true in config'));
           process.exit(1);
         }
@@ -183,13 +182,13 @@ program
       if (options.target) {
         targetShop = config.shops.find(s => s.name === options.target);
         if (!targetShop) {
-          spinner.fail(`Target shop "${options.target}" not found`);
+          console.error(chalk.red(`Target shop "${options.target}" not found`));
           process.exit(1);
         }
       } else {
         targetShop = config.shops.find(s => s.defaultTarget);
         if (!targetShop) {
-          spinner.fail('No target shop specified and no default target configured');
+          console.error(chalk.red('No target shop specified and no default target configured'));
           console.log(chalk.gray('Use -t to specify a target shop or set defaultTarget: true in config'));
           process.exit(1);
         }
@@ -197,20 +196,15 @@ program
 
       // Check if target shop is protected (default is true if not explicitly set to false)
       if (targetShop.protected !== false) {
-        spinner.fail(`Cannot sync to protected shop "${targetShop.name}"`);
+        console.error(chalk.red(`Cannot sync to protected shop "${targetShop.name}"`));
         console.log(chalk.red('Target shop is protected. Set "protected: false" in config to allow writes.'));
         process.exit(1);
       }
-
-      spinner.text = 'Starting sync...';
       
       const result = await syncProducts(sourceShop, targetShop, {
         limit: options.limit,
-        verbose: options.verbose,
-        spinner
+        verbose: options.verbose
       });
-
-      spinner.succeed(`Sync completed: ${sourceShop.name} → ${targetShop.name}`);
 
       console.log('\n' + chalk.bold('Sync Summary:'));
       console.log(`  Products fetched: ${result.fetched}`);
@@ -221,11 +215,103 @@ program
         console.log(`  Errors: ${chalk.red(result.errors)}`);
       }
     } catch (error) {
-      spinner.fail('Sync failed');
-      console.error(chalk.red('Error:'), error.message);
+      console.error(chalk.red('Sync failed:'), error.message);
       if (options.verbose) {
         console.error(error);
       }
+      process.exit(1);
+    }
+  });
+
+program
+  .command('status')
+  .description('Show sync status for a shop')
+  .option('-s, --shop <shop>', 'Shop name to check (uses default target if not specified)')
+  .option('-l, --limit <number>', 'Number of recent products to show', parseInt, 5)
+  .action(async (options) => {
+    try {
+      const config = await readConfig();
+      
+      if (!config.shops || config.shops.length === 0) {
+        console.error(chalk.red('No shops configured'));
+        process.exit(1);
+      }
+
+      // Find the shop to check
+      let shop;
+      if (options.shop) {
+        shop = config.shops.find(s => s.name === options.shop);
+        if (!shop) {
+          console.error(chalk.red(`Shop "${options.shop}" not found`));
+          process.exit(1);
+        }
+      } else {
+        shop = config.shops.find(s => s.defaultTarget);
+        if (!shop) {
+          console.error(chalk.red('No shop specified and no default target configured'));
+          console.log(chalk.gray('Use -s to specify a shop or set defaultTarget: true in config'));
+          process.exit(1);
+        }
+      }
+
+      console.log(chalk.bold(`\nSync Status for ${shop.name}\n`));
+      
+      const client = createShopifyClient(shop);
+      
+      // Query for products with metasync tag
+      const query = `
+        query GetMetasyncProducts($first: Int!, $query: String!) {
+          productsCount(query: $query) {
+            count
+          }
+          products(first: $first, query: $query, sortKey: UPDATED_AT, reverse: true) {
+            edges {
+              node {
+                id
+                title
+                handle
+                updatedAt
+                createdAt
+                tags
+              }
+            }
+          }
+        }
+      `;
+      
+      const response = await client.request(query, {
+        variables: {
+          first: options.limit,
+          query: 'tag:metasync'
+        }
+      });
+      
+      const count = response.data.productsCount.count;
+      const products = response.data.products.edges.map(e => e.node);
+      
+      console.log(chalk.cyan(`Total synced products: ${count}`));
+      
+      if (products.length > 0) {
+        console.log(chalk.cyan(`\nMost recently updated (showing ${products.length}):\n`));
+        
+        products.forEach((product, index) => {
+          const updatedDate = new Date(product.updatedAt);
+          const createdDate = new Date(product.createdAt);
+          const isNew = Math.abs(updatedDate - createdDate) < 60000; // Within 1 minute
+          
+          console.log(`${index + 1}. ${product.title}`);
+          console.log(`   Handle: ${chalk.gray(product.handle)}`);
+          console.log(`   Updated: ${chalk.gray(updatedDate.toLocaleString())}`);
+          if (isNew) {
+            console.log(`   ${chalk.green('(newly created)')}`);
+          }
+          console.log();
+        });
+      } else {
+        console.log(chalk.gray('\nNo products synced yet.'));
+      }
+    } catch (error) {
+      console.error(chalk.red('Error:'), error.message);
       process.exit(1);
     }
   });
