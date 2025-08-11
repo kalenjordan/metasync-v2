@@ -6,6 +6,7 @@ import { addShopCommands } from './lib/cli/shop-commands.js';
 import { addSyncCommands } from './lib/cli/sync-commands.js';
 import { addStatusCommands } from './lib/cli/status-commands.js';
 import { addDebugCommands } from './lib/cli/debug-commands.js';
+import { addDeleteCommands } from './lib/cli/delete-commands.js';
 import { createCalibrateBatchCommand } from './lib/cli/calibrate-batch-size.js';
 
 const program = new Command();
@@ -26,6 +27,7 @@ addSyncCommands(program);
 addStatusCommands(program);
 addDbCommands(program);
 addDebugCommands(program);
+addDeleteCommands(program);
 
 // Add calibrate command
 program.addCommand(createCalibrateBatchCommand());
