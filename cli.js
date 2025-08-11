@@ -9,57 +9,9 @@ import { DataIngestion } from './lib/ingestion.js';
 import { createShopifyClient } from './lib/shopify.js';
 import { GET_PRODUCTS } from './lib/graphql/productQueries.js';
 import { addDbCommands } from './lib/cli/db-commands.js';
+import { getShops } from './lib/cli/utils.js';
 
 const program = new Command();
-
-async function getShops(options) {
-  const config = await readConfig();
-  
-  if (!config.shops || config.shops.length === 0) {
-    console.error(chalk.red('No shops configured'));
-    console.log(chalk.gray('Use "metasync add-shop" to configure shops first.'));
-    process.exit(1);
-  }
-  
-  // Find source shop - use default if not specified
-  let sourceShop;
-  if (options.source) {
-    sourceShop = config.shops.find(s => s.name === options.source);
-    if (!sourceShop) {
-      console.error(chalk.red(`Source shop "${options.source}" not found`));
-      process.exit(1);
-    }
-  } else {
-    sourceShop = config.shops.find(s => s.defaultSource);
-    if (!sourceShop) {
-      console.error(chalk.red('No source shop specified and no default source configured'));
-      console.log(chalk.gray('Use -s to specify a source shop or set defaultSource: true in config'));
-      process.exit(1);
-    }
-  }
-  
-  // Find target shop - use default if not specified
-  let targetShop;
-  if (options.target) {
-    targetShop = config.shops.find(s => s.name === options.target);
-    if (!targetShop) {
-      console.error(chalk.red(`Target shop "${options.target}" not found`));
-      process.exit(1);
-    }
-  } else {
-    targetShop = config.shops.find(s => s.defaultTarget);
-    if (!targetShop) {
-      console.error(chalk.red('No target shop specified and no default target configured'));
-      console.log(chalk.gray('Use -t to specify a target shop or set defaultTarget: true in config'));
-      process.exit(1);
-    }
-  }
-  
-  return { sourceShop, targetShop, config };
-}
-
-// Export for use by db-commands
-export { getShops };
 
 program
   .name('metasync')
@@ -196,10 +148,10 @@ program
 
 program
   .command('sync')
-  .description('Sync products between shops')
+  .description('Sync data between Shopify stores (resumable)')
   .option('-s, --source <shop>', 'Source shop name (uses default if not specified)')
   .option('-t, --target <shop>', 'Target shop name (uses default if not specified)')
-  .option('-l, --limit <number>', 'Limit number of products to sync', parseInt)
+  .option('-l, --limit <number>', 'Limit number of items to sync', parseInt)
   .option('-v, --verbose', 'Show detailed output', false)
   .action(async (options) => {
     try {
@@ -212,21 +164,120 @@ program
         process.exit(1);
       }
       
-      const result = await syncProducts(sourceShop, targetShop, {
-        limit: options.limit,
-        verbose: options.verbose
-      });
-
-      console.log('\n' + chalk.bold('Sync Summary:'));
-      console.log(`  Products fetched: ${result.fetched}`);
-      console.log(`  Products created: ${chalk.green(result.created)}`);
-      console.log(`  Products updated: ${chalk.blue(result.updated)}`);
-      console.log(`  Products skipped: ${chalk.yellow(result.skipped)}`);
-      if (result.errors > 0) {
-        console.log(`  Errors: ${chalk.red(result.errors)}`);
+      console.log(chalk.bold(`\nSyncing: ${sourceShop.name} → ${targetShop.name}\n`));
+      
+      // Initialize database
+      const database = new SyncDatabase(sourceShop.name, targetShop.name);
+      
+      // Start or resume a run
+      const run = database.getCurrentRun() || database.startRun();
+      
+      if (run.status === 'in_progress') {
+        console.log(chalk.yellow('Resuming previous sync run...'));
+        console.log(chalk.gray(`  Run ID: #${run.id}`));
+        console.log(chalk.gray(`  Phase: ${run.phase}`));
+      } else {
+        console.log(chalk.cyan('Starting new sync run...'));
+        console.log(chalk.gray(`  Run ID: #${run.id}`));
       }
+      
+      // Phase 1: Ingest data from source
+      if (run.phase === 'ingestion' || !run.phase) {
+        database.updateRunPhase(run.id, 'ingestion');
+        
+        const sourceClient = createShopifyClient(sourceShop);
+        const ingestion = new DataIngestion(sourceClient, database);
+        
+        console.log(chalk.bold('\nPhase 1: Ingestion (Source → Database)'));
+        
+        const counts = await ingestion.bulkIngest(options.verbose, options.limit);
+        
+        console.log(chalk.green('\n✓ Ingestion complete'));
+        console.log(`  Metaobjects: ${counts.metaobjects}`);
+        console.log(`  Collections: ${counts.collections}`);
+        console.log(`  Products: ${counts.products}`);
+        
+        // Update phase to apply
+        database.updateRunPhase(run.id, 'apply');
+      }
+      
+      // Phase 2: Apply to target (Collections → Products)
+      if (run.phase === 'apply') {
+        console.log(chalk.bold('\nPhase 2: Apply (Database → Target)'));
+        console.log(chalk.yellow('  Note: Apply phase not yet implemented'));
+        console.log(chalk.gray('  Run "metasync db status" to see ingested data'));
+      }
+      
+      // Mark run as complete
+      database.completeRun(run.id);
+      console.log(chalk.green('\n✓ Sync run complete'));
+      
+      database.close();
+      
     } catch (error) {
       console.error(chalk.red('Sync failed:'), error.message);
+      if (options.verbose) {
+        console.error(error);
+      }
+      process.exit(1);
+    }
+  });
+
+program
+  .command('apply')
+  .description('Apply data from database to target shop (for testing)')
+  .option('-s, --source <shop>', 'Source shop name (uses default if not specified)')
+  .option('-t, --target <shop>', 'Target shop name (uses default if not specified)')
+  .option('-v, --verbose', 'Show detailed output', false)
+  .action(async (options) => {
+    try {
+      const { sourceShop, targetShop } = await getShops(options);
+
+      // Check if target shop is protected
+      if (targetShop.protected !== false) {
+        console.error(chalk.red(`Cannot apply to protected shop "${targetShop.name}"`));
+        console.log(chalk.red('Target shop is protected. Set "protected: false" in config to allow writes.'));
+        process.exit(1);
+      }
+      
+      console.log(chalk.bold(`\nApplying: ${sourceShop.name} → ${targetShop.name}\n`));
+      
+      // Initialize database
+      const database = new SyncDatabase(sourceShop.name, targetShop.name);
+      
+      // Check if there's data to apply
+      const metaobjectsCount = database.db.prepare('SELECT COUNT(*) as count FROM source_metaobjects').get().count;
+      const collectionsCount = database.db.prepare('SELECT COUNT(*) as count FROM source_collections').get().count;
+      const productsCount = database.db.prepare('SELECT COUNT(*) as count FROM source_products').get().count;
+      
+      if (metaobjectsCount === 0 && collectionsCount === 0 && productsCount === 0) {
+        console.log(chalk.yellow('No data in database to apply.'));
+        console.log(chalk.gray('Run "metasync sync" first to ingest data from source.'));
+        database.close();
+        return;
+      }
+      
+      console.log(chalk.cyan('Data available to apply:'));
+      console.log(`  Metaobjects: ${metaobjectsCount}`);
+      console.log(`  Collections: ${collectionsCount}`);
+      console.log(`  Products: ${productsCount}`);
+      
+      console.log(chalk.bold('\nPhase: Apply (Database → Target)'));
+      console.log(chalk.yellow('  Note: Apply phase not yet fully implemented'));
+      console.log(chalk.gray('  This will eventually sync collections and products to the target shop'));
+      
+      // TODO: Implement apply phase
+      // const sourceClient = createShopifyClient(sourceShop);
+      // const targetClient = createShopifyClient(targetShop);
+      // const collectionsApply = new CollectionsApply(database, targetClient);
+      // const productsApply = new ProductsApply(database, targetClient, sourceClient);
+      // await collectionsApply.apply(options.verbose);
+      // await productsApply.apply(options.verbose);
+      
+      database.close();
+      
+    } catch (error) {
+      console.error(chalk.red('Apply failed:'), error.message);
       if (options.verbose) {
         console.error(error);
       }
