@@ -5,6 +5,7 @@ import { addDbCommands } from './lib/cli/db-commands.js';
 import { addShopCommands } from './lib/cli/shop-commands.js';
 import { addSyncCommands } from './lib/cli/sync-commands.js';
 import { addStatusCommands } from './lib/cli/status-commands.js';
+import { addDebugCommands } from './lib/cli/debug-commands.js';
 
 const program = new Command();
 
@@ -23,6 +24,7 @@ addShopCommands(program);
 addSyncCommands(program);
 addStatusCommands(program);
 addDbCommands(program);
+addDebugCommands(program);
 
 program
   .addHelpCommand('help [command]', 'Show help for a command')
