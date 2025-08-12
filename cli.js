@@ -9,7 +9,7 @@ import { addStatusCommands } from './lib/cli/status-commands.js';
 import { addDebugCommands } from './lib/cli/debug-commands.js';
 import { addDeleteCommands } from './lib/cli/delete-commands.js';
 import { addRunsCommand } from './lib/cli/runs-command.js';
-import { createCalibrateBatchCommand } from './lib/cli/calibrate-batch-size.js';
+import { createCalibrateBatchCommand, createCleanupCalibrationCommand } from './lib/cli/calibrate-batch-size.js';
 
 // Global error handler
 process.on('uncaughtException', (error) => {
@@ -49,8 +49,9 @@ addDebugCommands(program);
 addDeleteCommands(program);
 addRunsCommand(program);
 
-// Add calibrate command
+// Add calibrate commands
 program.addCommand(createCalibrateBatchCommand());
+program.addCommand(createCleanupCalibrationCommand());
 
 // Parse with error handling
 try {
