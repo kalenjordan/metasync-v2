@@ -41,3 +41,16 @@ Always test sync operations with the actual API to ensure:
 - Dependency resolution works correctly
 - Error messages are clear and actionable
 - No fallback behavior occurs when dependencies are missing
+
+### Quick Testing Commands
+
+For quick testing without full ingestion, use the demo store as source:
+```bash
+# Test with a small number of products
+metasync sync products --source demo --limit 1 --verbose
+
+# Test a specific product by handle
+metasync sync products the-collection-snowboard-liquid --source demo --verbose
+```
+
+The `--source demo` flag uses a small demo store as the source, which is much faster for testing changes.
