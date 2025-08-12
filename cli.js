@@ -2,6 +2,7 @@
 
 import { Command } from 'commander';
 import chalk from 'chalk';
+import { readConfig } from './lib/config.js';
 import { addDbCommands } from './lib/cli/db-commands.js';
 import { addShopCommands } from './lib/cli/shop-commands.js';
 import { addSyncCommands } from './lib/cli/sync-commands.js';
@@ -30,9 +31,37 @@ process.on('unhandledRejection', (reason, promise) => {
 
 const program = new Command();
 
+// Load and display defaults
+async function getDefaultsDescription() {
+  try {
+    const config = await readConfig();
+    const defaultSource = config.shops?.find(s => s.defaultSource);
+    const defaultTarget = config.shops?.find(s => s.defaultTarget);
+    
+    let description = 'CLI tool for syncing Shopify store data';
+    
+    if (defaultSource || defaultTarget) {
+      description += '\n\n' + chalk.bold('Current Defaults:');
+      if (defaultSource) {
+        description += '\n  Source: ' + chalk.green(defaultSource.name);
+      }
+      if (defaultTarget) {
+        description += '\n  Target: ' + chalk.blue(defaultTarget.name);
+      }
+    }
+    
+    return description;
+  } catch (error) {
+    return 'CLI tool for syncing Shopify store data';
+  }
+}
+
+// Set up program with dynamic description
+const description = await getDefaultsDescription();
+
 program
   .name('metasync')
-  .description('CLI tool for syncing Shopify store data')
+  .description(description)
   .version('1.0.0')
   .showSuggestionAfterError(true)
   .configureHelp({
