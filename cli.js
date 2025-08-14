@@ -13,6 +13,8 @@ import { addRunsCommand } from './lib/cli/runs-command.js';
 import { createCalibrateBatchCommand, createCleanupCalibrationCommand } from './lib/cli/calibrate-batch-size.js';
 import { addTestCommand } from './lib/cli/test-command.js';
 import { registerLocationsCommands } from './lib/cli/locations-commands.js';
+import { registerMetaobjectsCommands } from './lib/cli/metaobjects-commands.js';
+import { registerMetafieldsCommands } from './lib/cli/metafields-commands.js';
 
 // Global error handler
 process.on('uncaughtException', (error) => {
@@ -81,6 +83,8 @@ addDeleteCommands(program);
 addRunsCommand(program);
 addTestCommand(program);
 registerLocationsCommands(program);
+registerMetaobjectsCommands(program);
+registerMetafieldsCommands(program);
 
 // Add calibrate commands
 program.addCommand(createCalibrateBatchCommand());
