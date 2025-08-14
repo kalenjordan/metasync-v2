@@ -1,5 +1,17 @@
 # Metasync Development Guidelines
 
+## Architecture Overview
+
+Metasync is a three-phase synchronization system for Shopify stores built on a modular architecture with base classes, database-backed state management, and resumable operations.
+
+### Core Components
+- **Base Classes**: `IngestionBase`, `ApplyBase` provide common functionality
+- **Database**: SQLite with comprehensive schema for state and mappings
+- **GraphQL Utilities**: Consistent query/mutation construction via `GraphQLBuilder`
+- **Reference System**: Cross-entity reference extraction and resolution
+- **Error Handling**: Structured error types with detailed logging
+- **Output Formatting**: Consistent CLI output via `OutputFormatter`
+
 ## CLI Structure
 
 ### Phase Organization
@@ -79,3 +91,216 @@ metasync sync products the-collection-snowboard-liquid --source demo --verbose
 ```
 
 The `--source demo` flag uses a small demo store as the source, which is much faster for testing changes.
+
+## Base Classes Architecture
+
+### IngestionBase (lib/base/ingestion-base.js)
+**CRITICAL**: All ingestion modules MUST extend this base class. It provides:
+
+#### Constructor
+```javascript
+constructor(sourceClient, database, resourceType)
+```
+
+#### Key Methods
+- `getCursor()`: Retrieve saved cursor for resumption
+- `saveCursor(cursor)`: Save progress for resumable operations
+- `clearCursor()`: Clear saved cursor
+- `fetchPage(query, variables, dataPath)`: Execute GraphQL query and navigate to data
+- `processPageResults(edges, processFunc, counts)`: Process fetched items with error handling
+- `paginatedFetch(query, variables, dataPath, processFunc, options)`: Handle paginated API calls with automatic cursor management
+
+#### Usage Pattern
+```javascript
+export class YourIngestion extends IngestionBase {
+  constructor(sourceClient, database) {
+    super(sourceClient, database, 'your_resource_type');
+  }
+  
+  async ingest(verbose = false, limit = null, fresh = false) {
+    // Implementation using this.paginatedFetch()
+  }
+}
+```
+
+### ApplyBase (lib/base/apply-base.js)
+**CRITICAL**: All apply modules MUST extend this base class. It provides:
+
+#### Constructor
+```javascript
+constructor(database, targetClient, resourceType)
+```
+
+#### Key Methods
+- `getCursor()`: Retrieve saved cursor for resumption
+- `saveCursor(cursor)`: Save progress for resumable operations
+- `clearCursor()`: Clear saved cursor
+- `executeMutation(mutation, variables, options)`: Execute GraphQL mutations with error handling
+- `processBatch(items, batchSize, processFunc, options)`: Process items in batches with progress tracking
+- `handleUserErrors(userErrors, context)`: Handle GraphQL user errors
+
+#### Usage Pattern
+```javascript
+export class YourApply extends ApplyBase {
+  constructor(database, targetClient) {
+    super(database, targetClient, 'your_resource_type');
+  }
+  
+  async apply(verbose = false) {
+    // Implementation using this.processBatch() or this.executeMutation()
+  }
+}
+```
+
+## Database Schema
+
+### Core Tables
+
+#### id_maps
+Primary mapping table for all entity relationships:
+- `resource_type`: Type of resource (products, collections, etc.)
+- `source_gid`: Shopify GID from source store
+- `target_gid`: Shopify GID in target store
+- `handle`: Handle for matching
+- `aux_key`: Additional key for complex mappings (e.g., variant SKUs)
+
+#### source_* tables
+Store ingested data from source:
+- `source_products`: Products with handle, JSON data
+- `source_variants`: Variants with SKU, options, product relationship
+- `source_collections`: Collections with handle, type
+- `source_metaobjects`: Metaobjects with type, handle
+- `source_metafields`: Metafields with owner, namespace, key
+- `source_files`: Files with owner, URL, metadata
+- `source_locations`: Locations with name
+
+#### resource_cursors
+Track sync progress for resumable operations:
+- `resource_type`: Resource being synced
+- `last_end_cursor`: GraphQL cursor for resumption
+
+#### settings
+Key-value store for configuration
+
+## GraphQL Utilities
+
+### GraphQLBuilder (lib/utils/graphql-builder.js)
+Provides consistent GraphQL query/mutation construction:
+
+#### Static Methods
+- `paginationFragment()`: Standard pagination fields
+- `metafieldsFragment(first)`: Metafields query fragment
+- `buildQuery(name, args, fields)`: Construct queries
+- `buildMutation(name, args, fields)`: Construct mutations
+- `buildBatchMutation(operationName, mutationName, count, responseFields)`: Create batch mutations
+- `userErrorsFragment()`: Standard error fields
+
+### Usage Example
+```javascript
+const query = GraphQLBuilder.buildQuery('GetProducts', 
+  { first: 'Int!', after: 'String' },
+  `products(first: $first, after: $after) {
+    ${GraphQLBuilder.paginationFragment()}
+    edges { node { id handle } }
+  }`
+);
+```
+
+## Reference System
+
+### ReferenceExtractor (lib/ingestion/reference-extractor.js)
+Handles cross-entity references in metafields and metaobjects:
+
+#### Supported Reference Types
+- `file_reference` / `list.file_reference`
+- `product_reference` / `list.product_reference`
+- `collection_reference` / `list.collection_reference`
+- `metaobject_reference` / `list.metaobject_reference`
+- `variant_reference` / `list.variant_reference`
+- Other reference types are logged as warnings
+
+#### Key Methods
+- `extractFromMetaobjectFields(metaobject, fields)`: Extract from metaobject
+- `extractFromMetafield(ownerGid, metafield)`: Extract from metafield
+- `saveReferences(references)`: Store in database
+
+## Error Handling
+
+### Error Types (lib/utils/error-types.js)
+- `SyncError`: Base error class
+- `GraphQLError`: GraphQL-specific errors
+- `ValidationError`: Data validation errors
+- `RateLimitError`: API rate limit errors
+
+### Error Handler (lib/utils/error-handler.js)
+- `handleError(error, operation, resource, shouldExit)`: Main error handler with detailed logging
+- `handleGraphQLErrors(errors, operation, resource)`: Process GraphQL errors
+- `logError(error, context)`: Formatted error output
+
+### Error Handling Pattern
+```javascript
+try {
+  // Operation
+} catch (error) {
+  handleError(error, {
+    operation: 'Creating product',
+    resource: product,
+    details: additionalContext
+  });
+}
+```
+
+## Output Formatting
+
+### OutputFormatter (lib/utils/output.js)
+Consistent CLI output formatting:
+
+#### Methods
+- `phaseHeader(phase, description)`: Major phase headers
+- `operationHeader(operation)`: Operation headers (cyan)
+- `subOperation(text, indent)`: Sub-operation output
+- `result(text, indent)`: Result details
+- `success(text, indent)`: Success messages (green)
+- `warning(text, indent)`: Warnings (yellow)
+- `error(text, indent)`: Errors (red)
+- `gray(text, indent)`: Debug/verbose output
+- `progress(current, total, text)`: Progress indicators
+- `batchProgress(current, total, operation)`: Batch operation progress
+- `clearLine()`: Clear current line
+- `completionMessage(resource, counts)`: Standardized completion messages
+
+## File Organization
+
+### Directory Structure
+```
+lib/
+├── base/               # Base classes
+│   ├── ingestion-base.js
+│   └── apply-base.js
+├── ingestion/          # Ingestion modules
+│   ├── products.js
+│   ├── collections.js
+│   ├── files.js
+│   └── reference-extractor.js
+├── mapping/            # Mapping modules
+│   ├── products.js
+│   ├── collections.js
+│   └── files.js
+├── apply/              # Apply modules
+│   ├── products.js
+│   ├── collections.js
+│   └── files.js
+├── utils/              # Utilities
+│   ├── output.js
+│   ├── error-handler.js
+│   ├── error-types.js
+│   └── graphql-builder.js
+├── database.js         # Database class
+└── sync.js             # Main sync orchestrator
+```
+
+### Naming Conventions
+- Ingestion classes: `{Resource}Ingestion extends IngestionBase`
+- Apply classes: `{Resource}Apply extends ApplyBase`
+- Mapper classes: `{Resource}Mapper`
+- Files: lowercase with hyphens (e.g., `reference-extractor.js`)
