@@ -12,6 +12,7 @@ import { addDeleteCommands } from './lib/cli/delete-commands.js';
 import { addRunsCommand } from './lib/cli/runs-command.js';
 import { createCalibrateBatchCommand, createCleanupCalibrationCommand } from './lib/cli/calibrate-batch-size.js';
 import { addTestCommand } from './lib/cli/test-command.js';
+import { registerLocationsCommands } from './lib/cli/locations-commands.js';
 
 // Global error handler
 process.on('uncaughtException', (error) => {
@@ -79,6 +80,7 @@ addDebugCommands(program);
 addDeleteCommands(program);
 addRunsCommand(program);
 addTestCommand(program);
+registerLocationsCommands(program);
 
 // Add calibrate commands
 program.addCommand(createCalibrateBatchCommand());
