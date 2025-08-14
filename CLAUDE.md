@@ -29,13 +29,16 @@ The sync process follows three distinct phases:
 
 ### Error Handling
 - Use the global error handler (`handleError`) for detailed stack traces
-- Non-existent resource references should be skipped with warnings, not fail the sync
+- Non-existent resource references should fail the sync with clear error messages
 - GraphQL errors should include full context: operation, resource, and details
 
-### Reference Resolution
+### Reference Resolution 
+**CRITICAL: The entire purpose of metasync is to maintain referential integrity. NEVER skip references.**
+
+- When a reference cannot be resolved, the sync MUST fail with a clear error explaining what's missing
+- Error messages must specify what needs to be synced first (e.g., "Product 'xyz' must be synced before metaobjects")
 - Variant references use composite keys: `${product_handle}::${option1}::${option2}::${option3}`
-- Unknown reference types (Company, Page, etc.) are skipped with warnings
-- Missing references don't block the sync - metafields are filtered out
+- Unknown reference types (Company, Page, etc.) should fail with clear errors, not be skipped
 
 ## Dependency Resolution
 
