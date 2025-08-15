@@ -17,6 +17,7 @@ import { registerMetaobjectsCommands } from './lib/cli/metaobjects-commands.js';
 import { registerMetafieldsCommands } from './lib/cli/metafields-commands.js';
 import { addGraphQLCommand } from './lib/cli/graphql-command.js';
 import { addCursorCommands } from './lib/cli/cursor-commands.js';
+import { filesCommand } from './lib/cli/files-command.js';
 
 // Global error handler
 process.on('uncaughtException', (error) => {
@@ -161,6 +162,15 @@ registerMetaobjectsCommands(program);
 registerMetafieldsCommands(program);
 addGraphQLCommand(program);
 addCursorCommands(program);
+
+// Add files command
+program
+  .command('files')
+  .description('List recent files from source and target shops')
+  .option('-s, --source <shop>', 'Source shop name')
+  .option('-t, --target <shop>', 'Target shop name')
+  .option('-l, --limit <number>', 'Number of files to fetch (default: 25)', parseInt)
+  .action(filesCommand);
 
 // Add calibrate commands
 program.addCommand(createCalibrateBatchCommand());
