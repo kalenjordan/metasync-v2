@@ -176,12 +176,17 @@ program
 program.addCommand(createCalibrateBatchCommand());
 program.addCommand(createCleanupCalibrationCommand());
 
-// Parse with error handling
-try {
-  program.parse(process.argv);
-} catch (error) {
-  console.error(chalk.red('\nCommand failed:'), error.message);
-  console.error(chalk.gray('\nStack trace:'));
-  console.error(error.stack);
-  process.exit(1);
+// Main async wrapper for proper error handling
+async function main() {
+  try {
+    await program.parseAsync(process.argv);
+  } catch (error) {
+    console.error(chalk.red('\nCommand failed:'), error.message);
+    console.error(chalk.gray('\nStack trace:'));
+    console.error(error.stack);
+    process.exit(1);
+  }
 }
+
+// Run the CLI
+main();
