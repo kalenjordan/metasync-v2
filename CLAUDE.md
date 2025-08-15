@@ -88,6 +88,11 @@ If a product has inventory at location "Plant 1002" in the source store:
 ./cli.js db info
 ./cli.js db reset --source demo-source --target demo-target --force
 ./cli.js cursor list
+
+# GraphQL queries - ALWAYS use this instead of node -e or other methods
+./cli.js graphql <query-name> --shop <shop-name> --variables '<json>'
+./cli.js graphql productByHandle --shop demo-target --variables '{"handle": "example-product"}'
+./cli.js graphql raw --shop demo-target --query 'query { shop { name } }'
 ```
 
 ### Why `./cli.js`?
@@ -96,12 +101,40 @@ If a product has inventory at location "Plant 1002" in the source store:
 - Consistent with the executable permission on the file
 - Works reliably across all environments
 
+## GraphQL Queries
+
+**CRITICAL**: Always use the `./cli.js graphql` command for running GraphQL queries. Never use `node -e`, inline JavaScript, or other methods to execute queries.
+
+```bash
+# Query a product by handle
+./cli.js graphql productByHandle --shop demo-target --variables '{"handle": "example-product"}'
+
+# Query a variant by ID
+./cli.js graphql raw --shop demo-target --query 'query GetVariant($id: ID!) { productVariant(id: $id) { id sku product { handle } } }' --variables '{"id": "gid://shopify/ProductVariant/123"}'
+
+# Use predefined queries
+./cli.js graphql <query-name> --shop <shop-name> --variables '<json>'
+```
+
 ## Testing
 
 Always test sync operations with the actual API to ensure:
 - Dependency resolution works correctly
 - Error messages are clear and actionable
 - No fallback behavior occurs when dependencies are missing
+
+### Running Tests
+
+Use the CLI directly to run tests:
+```bash
+# Run end-to-end tests
+./cli.js test:endtoend
+
+# Run specific test suites if available
+./cli.js test:<suite-name>
+```
+
+**IMPORTANT**: Always use `./cli.js test:*` commands directly. Never use `npm run test:*` commands.
 
 ### Quick Testing Commands
 
