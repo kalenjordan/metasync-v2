@@ -75,6 +75,27 @@ If a product has inventory at location "Plant 1002" in the source store:
 - Prefer editing existing files over creating new ones
 - Never add emojis to code unless explicitly requested
 
+## CLI Usage Standard
+
+### Primary CLI Invocation
+**ALWAYS use `./cli.js` when running commands in the development environment.** This ensures consistency and avoids confusion with globally installed versions.
+
+### Command Examples
+```bash
+# Standard usage pattern
+./cli.js sync products --source demo --limit 1
+./cli.js ingest products
+./cli.js apply products
+./cli.js db info
+./cli.js cursor list
+```
+
+### Why `./cli.js`?
+- Ensures we're using the local development version
+- Avoids conflicts with globally installed versions
+- Consistent with the executable permission on the file
+- Works reliably across all environments
+
 ## Testing
 
 Always test sync operations with the actual API to ensure:
@@ -87,10 +108,10 @@ Always test sync operations with the actual API to ensure:
 For quick testing without full ingestion, use the demo store as source:
 ```bash
 # Test with a small number of products
-metasync sync products --source demo --limit 1 --verbose
+./cli.js sync products --source demo --limit 1 --verbose
 
 # Test a specific product by handle
-metasync sync products the-collection-snowboard-liquid --source demo --verbose
+./cli.js sync products the-collection-snowboard-liquid --source demo --verbose
 ```
 
 The `--source demo` flag uses a small demo store as the source, which is much faster for testing changes.
