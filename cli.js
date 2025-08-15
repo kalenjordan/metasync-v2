@@ -126,12 +126,12 @@ program
         output.push('', 'Commands:');
         
         const groups = {
-          '🔄 Sync Pipeline': ['sync', 'ingest', 'map', 'apply'],
+          '🔄 Sync Pipeline': ['sync', 'ingest', 'apply'],
           '🏪 Shop Management': ['shops', 'add-shop', 'defaults'],
           '🔍 Data Inspection': ['status', 'lookup', 'lookup-metaobject', 'runs'],
           '📦 Entity Management': ['locations', 'metafields', 'metaobjects'],
           '💾 Database': ['db'],
-          '🛠️ Utilities': ['graphql', 'calibrate-batch', 'cleanup-calibration'],
+          '🛠️ Utilities': ['graphql', 'calibrate-batch', 'cleanup-calibration', 'map'],
           '🧹 Cleanup & Testing': ['cleanup', 'delete', 'test:endtoend']
         };
         

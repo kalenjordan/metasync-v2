@@ -15,10 +15,9 @@ Metasync is a three-phase synchronization system for Shopify stores built on a m
 ## CLI Structure
 
 ### Phase Organization
-The sync process follows three distinct phases:
+The sync process follows two distinct phases:
 1. **Ingestion**: Pull data from source store to local database
-2. **Mapping**: Create mappings between source and target entities with matching handles
-3. **Apply**: Push data from database to target store
+2. **Apply**: Push data from database to target store (automatically creates mappings as needed)
 
 ### Output Formatting
 - Main phase headers have no indentation
@@ -87,6 +86,7 @@ If a product has inventory at location "Plant 1002" in the source store:
 ./cli.js ingest products
 ./cli.js apply products
 ./cli.js db info
+./cli.js db reset --source demo-source --target demo-target --force
 ./cli.js cursor list
 ```
 
