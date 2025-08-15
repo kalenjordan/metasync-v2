@@ -15,6 +15,8 @@ import { addTestCommand } from './lib/cli/test-command.js';
 import { registerLocationsCommands } from './lib/cli/locations-commands.js';
 import { registerMetaobjectsCommands } from './lib/cli/metaobjects-commands.js';
 import { registerMetafieldsCommands } from './lib/cli/metafields-commands.js';
+import { addGraphQLCommand } from './lib/cli/graphql-command.js';
+import { addCursorCommands } from './lib/cli/cursor-commands.js';
 
 // Global error handler
 process.on('uncaughtException', (error) => {
@@ -69,8 +71,80 @@ program
   .version('1.0.0')
   .showSuggestionAfterError(true)
   .configureHelp({
-    sortSubcommands: true,
-    subcommandTerm: (cmd) => cmd.name()
+    sortSubcommands: false,
+    subcommandTerm: (cmd) => cmd.name(),
+    formatHelp: (cmd, helper) => {
+      const termWidth = helper.padWidth(cmd, helper);
+      const helpWidth = helper.helpWidth || 80;
+      const itemIndentWidth = 2;
+      const itemSeparatorWidth = 2;
+      
+      function formatItem(term, description) {
+        if (description) {
+          const fullText = `${term.padEnd(termWidth + itemSeparatorWidth)}${description}`;
+          return helper.wrap(fullText, helpWidth - itemIndentWidth, termWidth + itemSeparatorWidth);
+        }
+        return term;
+      }
+      
+      function formatList(textArray) {
+        return textArray.join('\n').replace(/^/gm, ' '.repeat(itemIndentWidth));
+      }
+      
+      let output = [];
+      
+      const commandDetails = helper.visibleCommands(cmd).map(cmd => {
+        return {
+          name: cmd.name(),
+          description: cmd.description(),
+          item: formatItem(helper.subcommandTerm(cmd), cmd.description())
+        };
+      });
+      
+      if (helper.commandUsage(cmd)) {
+        output.push(helper.commandUsage(cmd));
+      }
+      
+      if (helper.commandDescription(cmd)) {
+        output.push(helper.commandDescription(cmd));
+      }
+      
+      if (helper.visibleArguments(cmd).length) {
+        output.push('', 'Arguments:', formatList(helper.visibleArguments(cmd).map((argument) => {
+          return formatItem(helper.argumentTerm(argument), argument.description);
+        })));
+      }
+      
+      if (helper.visibleOptions(cmd).length) {
+        output.push('', 'Options:', formatList(helper.visibleOptions(cmd).map((option) => {
+          return formatItem(helper.optionTerm(option), helper.optionDescription(option));
+        })));
+      }
+      
+      if (commandDetails.length) {
+        output.push('', 'Commands:');
+        
+        const groups = {
+          '🔄 Sync Pipeline': ['sync', 'ingest', 'map', 'apply'],
+          '🏪 Shop Management': ['shops', 'add-shop', 'defaults'],
+          '🔍 Data Inspection': ['status', 'lookup', 'lookup-metaobject', 'runs'],
+          '📦 Entity Management': ['locations', 'metafields', 'metaobjects'],
+          '💾 Database': ['db'],
+          '🛠️ Utilities': ['graphql', 'calibrate-batch', 'cleanup-calibration'],
+          '🧹 Cleanup & Testing': ['cleanup', 'delete', 'test:endtoend']
+        };
+        
+        for (const [groupName, groupCommands] of Object.entries(groups)) {
+          const groupItems = commandDetails.filter(cmd => groupCommands.includes(cmd.name));
+          if (groupItems.length > 0) {
+            output.push('', `  ${chalk.bold(groupName)}:`);
+            output.push(formatList(groupItems.map(cmd => cmd.item)));
+          }
+        }
+      }
+      
+      return output.join('\n') + '\n';
+    }
   });
 
 // Add command modules
@@ -85,6 +159,8 @@ addTestCommand(program);
 registerLocationsCommands(program);
 registerMetaobjectsCommands(program);
 registerMetafieldsCommands(program);
+addGraphQLCommand(program);
+addCursorCommands(program);
 
 // Add calibrate commands
 program.addCommand(createCalibrateBatchCommand());
@@ -92,9 +168,7 @@ program.addCommand(createCleanupCalibrationCommand());
 
 // Parse with error handling
 try {
-  program
-    .addHelpCommand('help [command]', 'Show help for a command')
-    .parse(process.argv);
+  program.parse(process.argv);
 } catch (error) {
   console.error(chalk.red('\nCommand failed:'), error.message);
   console.error(chalk.gray('\nStack trace:'));

@@ -155,6 +155,33 @@ export class YourApply extends ApplyBase {
 }
 ```
 
+## Database Location and Management
+
+### Database Path Structure
+Databases are stored in the user's home directory under `.metasync/` with the naming convention:
+```
+~/.metasync/{source_shop_name}__to__{target_shop_name}.db
+```
+
+For example:
+- `~/.metasync/demo__to__target.db` for demo → target sync
+- `~/.metasync/production__to__staging.db` for production → staging sync
+
+### Finding Database Path
+Use the `db info` command to display the database path for any shop pair:
+```bash
+# Using default shops
+metasync db info
+
+# Specifying shops explicitly
+metasync db info --source demo --target production
+```
+
+### Database Creation
+- Databases are created automatically when the first sync operation runs
+- The `.metasync` directory is created in the user's home directory if it doesn't exist
+- SQLite with WAL mode is used for better concurrent access
+
 ## Database Schema
 
 ### Core Tables
