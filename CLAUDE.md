@@ -1,5 +1,10 @@
 # Metasync Development Guidelines
 
+## Claude Code Whitelist
+
+The following commands are whitelisted for Claude Code to run without asking permission:
+- `Bash(./cli.js *)` - Allow all ./cli.js commands with any arguments
+
 ## Architecture Overview
 
 Metasync is a three-phase synchronization system for Shopify stores built on a modular architecture with base classes, database-backed state management, and resumable operations.
