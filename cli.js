@@ -5,19 +5,20 @@ import chalk from 'chalk';
 import { readConfig } from './lib/config.js';
 import { addDbCommands } from './lib/cli/db-commands.js';
 import { addShopCommands } from './lib/cli/shop-commands.js';
-import { addSyncCommands } from './lib/cli/sync-commands.js';
+import { createSyncCommand, createIngestCommand, createApplyCommand } from './lib/cli/sync-commands.js';
 import { addStatusCommands } from './lib/cli/status-commands.js';
 import { addDebugCommands } from './lib/cli/debug-commands.js';
 import { addDeleteCommands } from './lib/cli/delete-commands.js';
 import { addRunsCommand } from './lib/cli/runs-command.js';
 import { createCalibrateBatchCommand, createCleanupCalibrationCommand } from './lib/cli/calibrate-batch-size.js';
-import { addTestCommand } from './lib/cli/test-command.js';
-import { registerLocationsCommands } from './lib/cli/locations-commands.js';
-import { registerMetaobjectsCommands } from './lib/cli/metaobjects-commands.js';
-import { registerMetafieldsCommands } from './lib/cli/metafields-commands.js';
+import { registerTestCommands } from './lib/cli/test-commands.js';
+import { registerLocationCommands } from './lib/cli/location-commands.js';
+import { registerMetaobjectCommands } from './lib/cli/metaobject-commands.js';
+import { registerMetafieldCommands } from './lib/cli/metafield-commands.js';
+import { registerProductCommands } from './lib/cli/product-commands.js';
 import { addGraphQLCommand } from './lib/cli/graphql-command.js';
 import { addCursorCommands } from './lib/cli/cursor-commands.js';
-import { filesCommand } from './lib/cli/files-command.js';
+import { registerFileCommands } from './lib/cli/file-command.js';
 
 // Global error handler
 process.on('uncaughtException', (error) => {
@@ -45,21 +46,17 @@ async function getDefaultsDescription() {
     const defaultSource = config.shops?.find(s => s.defaultSource);
     const defaultTarget = config.shops?.find(s => s.defaultTarget);
     
-    let description = 'CLI tool for syncing Shopify store data';
-    
-    if (defaultSource || defaultTarget) {
-      description += '\n\n' + chalk.bold('Current Defaults:');
-      if (defaultSource) {
-        description += '\n  Source: ' + chalk.green(defaultSource.name);
-      }
-      if (defaultTarget) {
-        description += '\n  Target: ' + chalk.blue(defaultTarget.name);
-      }
+    if (defaultSource && defaultTarget) {
+      return `Defaults: ${chalk.green(defaultSource.name)} → ${chalk.blue(defaultTarget.name)}`;
+    } else if (defaultSource) {
+      return `Default source: ${chalk.green(defaultSource.name)}`;
+    } else if (defaultTarget) {
+      return `Default target: ${chalk.blue(defaultTarget.name)}`;
     }
     
-    return description;
+    return '';
   } catch (error) {
-    return 'CLI tool for syncing Shopify store data';
+    return '';
   }
 }
 
@@ -80,7 +77,30 @@ program
       const itemIndentWidth = 2;
       const itemSeparatorWidth = 2;
       
-      function formatItem(term, description) {
+      // Map of commands to their subcommands
+      const subcommandMap = {
+        'db': ['info', 'reset', 'open'],
+        'product': ['view'],
+        'metaobject': ['list', 'view', 'definitions'],
+        'metafield': ['definitions'],
+        'location': ['list'],
+        'file': ['list'],
+        'test': ['endtoend', 'reset', 'cleanup'],
+        'cursor': ['list', 'get', 'set', 'clear', 'clear-all']
+      };
+      
+      function formatItem(term, description, subcommands) {
+        if (subcommands && subcommands.length > 0) {
+          // Put subcommands inline with description
+          const subcommandsText = chalk.cyan(`[${subcommands.join(', ')}]`);
+          const fullDescription = `${subcommandsText} ${description}`;
+          if (description) {
+            const fullText = `${term.padEnd(termWidth + itemSeparatorWidth)}${fullDescription}`;
+            return helper.wrap(fullText, helpWidth - itemIndentWidth, termWidth + itemSeparatorWidth);
+          }
+          return `${term.padEnd(termWidth + itemSeparatorWidth)}${subcommandsText}`;
+        }
+        
         if (description) {
           const fullText = `${term.padEnd(termWidth + itemSeparatorWidth)}${description}`;
           return helper.wrap(fullText, helpWidth - itemIndentWidth, termWidth + itemSeparatorWidth);
@@ -95,10 +115,11 @@ program
       let output = [];
       
       const commandDetails = helper.visibleCommands(cmd).map(cmd => {
+        const subcommands = subcommandMap[cmd.name()] || [];
         return {
           name: cmd.name(),
           description: cmd.description(),
-          item: formatItem(helper.subcommandTerm(cmd), cmd.description())
+          item: formatItem(helper.subcommandTerm(cmd), cmd.description(), subcommands)
         };
       });
       
@@ -126,13 +147,13 @@ program
         output.push('', 'Commands:');
         
         const groups = {
-          '🔄 Sync Pipeline': ['sync', 'ingest', 'apply'],
-          '🏪 Shop Management': ['shops', 'add-shop', 'defaults'],
-          '🔍 Data Inspection': ['status', 'lookup', 'lookup-metaobject', 'runs'],
-          '📦 Entity Management': ['locations', 'metafields', 'metaobjects'],
+          '🔄 Core Sync': ['sync', 'ingest', 'apply'],
+          '📊 Status & Inspection': ['status', 'runs', 'cursor'],
+          '🏪 Configuration': ['shops', 'add-shop', 'defaults'],
+          '📦 Entities': ['product', 'metaobject', 'metafield', 'location', 'file'],
           '💾 Database': ['db'],
-          '🛠️ Utilities': ['graphql', 'calibrate-batch', 'cleanup-calibration', 'map'],
-          '🧹 Cleanup & Testing': ['cleanup', 'delete', 'test:endtoend']
+          '🔬 Development': ['test', 'graphql', 'calibrate-batch', 'cleanup-calibration'],
+          '⚠️  Dangerous': ['cleanup', 'delete']
         };
         
         for (const [groupName, groupCommands] of Object.entries(groups)) {
@@ -150,27 +171,24 @@ program
 
 // Add command modules
 addShopCommands(program);
-addSyncCommands(program);
+program.addCommand(createSyncCommand());
+program.addCommand(createIngestCommand());
+program.addCommand(createApplyCommand());
 addStatusCommands(program);
 addDbCommands(program);
 addDebugCommands(program);
 addDeleteCommands(program);
 addRunsCommand(program);
-addTestCommand(program);
-registerLocationsCommands(program);
-registerMetaobjectsCommands(program);
-registerMetafieldsCommands(program);
+registerTestCommands(program);
+registerProductCommands(program);
+registerLocationCommands(program);
+registerMetaobjectCommands(program);
+registerMetafieldCommands(program);
 addGraphQLCommand(program);
 addCursorCommands(program);
 
 // Add files command
-program
-  .command('files')
-  .description('List recent files from source and target shops')
-  .option('-s, --source <shop>', 'Source shop name')
-  .option('-t, --target <shop>', 'Target shop name')
-  .option('-l, --limit <number>', 'Number of files to fetch (default: 25)', parseInt)
-  .action(filesCommand);
+registerFileCommands(program);
 
 // Add calibrate commands
 program.addCommand(createCalibrateBatchCommand());

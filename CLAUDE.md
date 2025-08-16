@@ -14,6 +14,12 @@ Metasync is a three-phase synchronization system for Shopify stores built on a m
 
 ## CLI Structure
 
+### Core Commands
+The sync process is controlled by three main commands:
+- `sync`: Run the full pipeline (ingestion + apply)
+- `ingest`: Pull data from source store to local database (phase 1 only)
+- `apply`: Push data from database to target store (phase 2 only)
+
 ### Phase Organization
 The sync process follows two distinct phases:
 1. **Ingestion**: Pull data from source store to local database
@@ -81,10 +87,12 @@ If a product has inventory at location "Plant 1002" in the source store:
 
 ### Command Examples
 ```bash
-# Standard usage pattern
-./cli.js sync products --source demo --limit 1
-./cli.js ingest products
-./cli.js apply products
+# Standard usage pattern - three main commands
+./cli.js sync --source demo --limit 1 --products    # Full pipeline
+./cli.js ingest --products                           # Ingestion only  
+./cli.js apply --products                            # Apply only
+
+# Database management
 ./cli.js db info
 ./cli.js db reset --source demo-source --target demo-target --force
 ./cli.js cursor list
@@ -141,10 +149,10 @@ Use the CLI directly to run tests:
 For quick testing without full ingestion, use the demo store as source:
 ```bash
 # Test with a small number of products
-./cli.js sync products --source demo --limit 1 --verbose
+./cli.js sync --source demo --limit 1 --products --verbose
 
-# Test a specific product by handle
-./cli.js sync products the-collection-snowboard-liquid --source demo --verbose
+# Full sync of all entities
+./cli.js sync --source demo --verbose
 ```
 
 The `--source demo` flag uses a small demo store as the source, which is much faster for testing changes.
