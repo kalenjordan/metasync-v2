@@ -18,6 +18,7 @@ import { registerProductCommands } from './lib/cli/product-commands.js';
 import { addGraphQLCommand } from './lib/cli/graphql-command.js';
 import { addCursorCommands } from './lib/cli/cursor-commands.js';
 import { registerFileCommands } from './lib/cli/file-command.js';
+import { createMonitorCommand } from './lib/cli/monitor-command.js';
 
 // Global error handler
 process.on('uncaughtException', (error) => {
@@ -189,6 +190,9 @@ addCursorCommands(program);
 
 // Add files command
 registerFileCommands(program);
+
+// Add monitor command
+program.addCommand(createMonitorCommand());
 
 // Main async wrapper for proper error handling
 async function main() {
