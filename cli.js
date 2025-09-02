@@ -10,7 +10,6 @@ import { addStatusCommands } from './lib/cli/status-commands.js';
 import { addDebugCommands } from './lib/cli/debug-commands.js';
 import { addDeleteCommands } from './lib/cli/delete-commands.js';
 import { addRunsCommand } from './lib/cli/runs-command.js';
-import { createCalibrateBatchCommand, createCleanupCalibrationCommand } from './lib/cli/calibrate-batch-size.js';
 import { registerTestCommands } from './lib/cli/test-commands.js';
 import { registerLocationCommands } from './lib/cli/location-commands.js';
 import { registerMetaobjectCommands } from './lib/cli/metaobject-commands.js';
@@ -79,7 +78,7 @@ program
       
       // Map of commands to their subcommands
       const subcommandMap = {
-        'shop': ['list', 'add', 'defaults', 'protect', 'unprotect'],
+        'shop': ['list', 'add', 'defaults', 'protect', 'unprotect', 'scopes'],
         'db': ['info', 'reset', 'open'],
         'product': ['view'],
         'metaobject': ['list', 'view', 'definitions'],
@@ -153,7 +152,7 @@ program
           '🏪 Configuration': ['shop'],
           '📦 Entities': ['product', 'metaobject', 'metafield', 'location', 'file'],
           '💾 Database': ['db'],
-          '🔬 Development': ['test', 'graphql', 'calibrate-batch', 'cleanup-calibration'],
+          '🔬 Development': ['test', 'graphql'],
           '⚠️  Dangerous': ['cleanup', 'delete']
         };
         
@@ -190,10 +189,6 @@ addCursorCommands(program);
 
 // Add files command
 registerFileCommands(program);
-
-// Add calibrate commands
-program.addCommand(createCalibrateBatchCommand());
-program.addCommand(createCleanupCalibrationCommand());
 
 // Main async wrapper for proper error handling
 async function main() {
