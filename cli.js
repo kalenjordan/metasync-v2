@@ -4,7 +4,7 @@ import { Command } from 'commander';
 import chalk from 'chalk';
 import { readConfig } from './lib/config.js';
 import { addDbCommands } from './lib/cli/db-commands.js';
-import { addShopCommands } from './lib/cli/shop-commands.js';
+import { createShopCommand } from './lib/cli/shop-command.js';
 import { createSyncCommand, createIngestCommand, createApplyCommand } from './lib/cli/sync-commands.js';
 import { addStatusCommands } from './lib/cli/status-commands.js';
 import { addDebugCommands } from './lib/cli/debug-commands.js';
@@ -79,6 +79,7 @@ program
       
       // Map of commands to their subcommands
       const subcommandMap = {
+        'shop': ['list', 'add', 'defaults', 'protect', 'unprotect'],
         'db': ['info', 'reset', 'open'],
         'product': ['view'],
         'metaobject': ['list', 'view', 'definitions'],
@@ -149,7 +150,7 @@ program
         const groups = {
           '🔄 Core Sync': ['sync', 'ingest', 'apply'],
           '📊 Status & Inspection': ['status', 'runs', 'cursor'],
-          '🏪 Configuration': ['shops', 'add-shop', 'defaults'],
+          '🏪 Configuration': ['shop'],
           '📦 Entities': ['product', 'metaobject', 'metafield', 'location', 'file'],
           '💾 Database': ['db'],
           '🔬 Development': ['test', 'graphql', 'calibrate-batch', 'cleanup-calibration'],
@@ -170,7 +171,7 @@ program
   });
 
 // Add command modules
-addShopCommands(program);
+program.addCommand(createShopCommand());
 program.addCommand(createSyncCommand());
 program.addCommand(createIngestCommand());
 program.addCommand(createApplyCommand());
