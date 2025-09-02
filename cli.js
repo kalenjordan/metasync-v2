@@ -19,6 +19,7 @@ import { addGraphQLCommand } from './lib/cli/graphql-command.js';
 import { addCursorCommands } from './lib/cli/cursor-commands.js';
 import { registerFileCommands } from './lib/cli/file-command.js';
 import { createMonitorCommand } from './lib/cli/monitor-command.js';
+import { registerMenuCommands } from './lib/cli/menu-commands.js';
 
 // Global error handler
 process.on('uncaughtException', (error) => {
@@ -86,6 +87,7 @@ program
         'metafield': ['definitions'],
         'location': ['list'],
         'file': ['list'],
+        'menu': ['list', 'view'],
         'test': ['endtoend', 'reset', 'cleanup'],
         'cursor': ['list', 'get', 'set', 'clear', 'clear-all']
       };
@@ -190,6 +192,9 @@ addCursorCommands(program);
 
 // Add files command
 registerFileCommands(program);
+
+// Add menu commands
+registerMenuCommands(program);
 
 // Add monitor command
 program.addCommand(createMonitorCommand());

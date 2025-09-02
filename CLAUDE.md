@@ -103,9 +103,9 @@ If a product has inventory at location "Plant 1002" in the source store:
 ./cli.js cursor list
 
 # GraphQL queries - ALWAYS use this instead of node -e or other methods
-./cli.js graphql <query-name> --shop <shop-name> --variables '<json>'
-./cli.js graphql productByHandle --shop demo-target --variables '{"handle": "example-product"}'
-./cli.js graphql raw --shop demo-target --query 'query { shop { name } }'
+./cli.js graphql '<query>' -s <shop-name> --variables '<json>'
+./cli.js graphql 'query { shop { name } }' -s demo-target
+./cli.js graphql 'query GetProduct($handle: String!) { productByHandle(handle: $handle) { id } }' -s demo-target --variables '{"handle": "example-product"}'
 ```
 
 ### Why `./cli.js`?
@@ -119,14 +119,17 @@ If a product has inventory at location "Plant 1002" in the source store:
 **CRITICAL**: Always use the `./cli.js graphql` command for running GraphQL queries. Never use `node -e`, inline JavaScript, or other methods to execute queries.
 
 ```bash
-# Query a product by handle
-./cli.js graphql productByHandle --shop demo-target --variables '{"handle": "example-product"}'
+# Simple query
+./cli.js graphql 'query { shop { name } }' -s demo-target
+
+# Query with variables
+./cli.js graphql 'query GetProduct($handle: String!) { productByHandle(handle: $handle) { id title } }' -s demo-target --variables '{"handle": "example-product"}'
 
 # Query a variant by ID
-./cli.js graphql raw --shop demo-target --query 'query GetVariant($id: ID!) { productVariant(id: $id) { id sku product { handle } } }' --variables '{"id": "gid://shopify/ProductVariant/123"}'
+./cli.js graphql 'query GetVariant($id: ID!) { productVariant(id: $id) { id sku product { handle } } }' -s demo-target --variables '{"id": "gid://shopify/ProductVariant/123"}'
 
-# Use predefined queries
-./cli.js graphql <query-name> --shop <shop-name> --variables '<json>'
+# Use --raw flag for JSON output
+./cli.js graphql 'query { menus(first: 5) { edges { node { id handle } } } }' -s demo-target --raw
 ```
 
 ## Testing
