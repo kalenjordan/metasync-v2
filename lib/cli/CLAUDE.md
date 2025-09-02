@@ -77,13 +77,20 @@ Use the CLI directly to run tests:
 
 ### Quick Testing Commands
 
-For quick testing without full ingestion, use the demo store as source:
-```bash
-# Test with a small number of products
-./cli.js sync --source demo --limit 1 --products --verbose
+**IMPORTANT**: Do not specify `--source` or `--target` flags during testing unless explicitly required. The system has default source and target shops already configured.
 
-# Full sync of all entities
-./cli.js sync --source demo --verbose
+```bash
+# Test with specific entity types (uses configured defaults)
+./cli.js ingest --products
+./cli.js ingest --menus
+./cli.js apply --products
+./cli.js sync --products --limit 1
+
+# Only specify source/target when explicitly needed
+./cli.js sync --source demo --limit 1 --products --verbose  # Only if demo source required
 ```
 
-The `--source demo` flag uses a small demo store as the source, which is much faster for testing changes.
+**Rule**: Rely on the default shops that are already configured. Only specify `--source` or `--target` flags when:
+- The user explicitly requests a specific source/target
+- The task requires a different shop than the configured default
+- Working with multiple environments where defaults might not be appropriate
