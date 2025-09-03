@@ -20,6 +20,18 @@ The apply phase pushes data from database to target store. This is phase 2 of th
 - Use `id_maps` table to track source → target GID relationships
 - Include handles and auxiliary keys for reference resolution
 
+### Notices System
+- Use notices to inform users about non-critical issues or actions during sync operations
+- Initialize notices array: `this.notices = []` (usually in constructor or early in apply method)
+- Add notices: `this.notices.push("Notice message about what happened")`
+- Include in return object: `if (this.notices && this.notices.length > 0) { counts.notices = this.notices; }`
+- The CLI automatically displays notices to users after sync completion
+
+**Examples**:
+- Pages: `this.notices.push(\`Page '\${pageData.handle}' already exists in target store - skipped\`)`
+- Menus: `this.notices.push(\`Skipped customer account menu items in: \${menusList}\`)`
+- Products: `notices.push('Inventory quantities skipped (not yet implemented)')`
+
 ## Output Formatting for Apply Operations
 - Main phase headers have no indentation
 - Sub-operations use 2-space indentation  
