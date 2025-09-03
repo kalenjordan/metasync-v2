@@ -9,6 +9,7 @@ import { createSyncCommand, createIngestCommand, createApplyCommand } from './li
 import { addStatusCommands } from './lib/cli/status-commands.js';
 import { addDebugCommands } from './lib/cli/debug-commands.js';
 import { addDeleteCommands } from './lib/cli/delete-commands.js';
+import { createCleanupCommand } from './lib/cli/cleanup-commands.js';
 import { addRunsCommand } from './lib/cli/runs-command.js';
 import { registerTestCommands } from './lib/cli/test-commands.js';
 import { registerLocationCommands } from './lib/cli/location-commands.js';
@@ -89,7 +90,8 @@ program
         'file': ['list'],
         'menu': ['list', 'view'],
         'test': ['endtoend', 'reset', 'cleanup'],
-        'cursor': ['list', 'get', 'set', 'clear', 'clear-all']
+        'cursor': ['list', 'get', 'set', 'clear', 'clear-all'],
+        'cleanup': ['products', 'collections', 'files', 'metaobjects', 'pages', 'menus', 'all']
       };
       
       function formatItem(term, description, subcommands) {
@@ -177,6 +179,7 @@ program.addCommand(createShopCommand());
 program.addCommand(createSyncCommand());
 program.addCommand(createIngestCommand());
 program.addCommand(createApplyCommand());
+program.addCommand(createCleanupCommand());
 addStatusCommands(program);
 addDbCommands(program);
 addDebugCommands(program);
