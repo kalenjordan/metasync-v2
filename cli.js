@@ -3,6 +3,7 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
 import { readConfig } from './lib/config.js';
+import { getStoreColor } from './lib/cli/utils.js';
 import { addDbCommands } from './lib/cli/db-commands.js';
 import { createShopCommand } from './lib/cli/shop-command.js';
 import { createSyncCommand, createIngestCommand, createApplyCommand } from './lib/cli/sync-commands.js';
@@ -49,11 +50,15 @@ async function getDefaultsDescription() {
     const defaultTarget = config.shops?.find(s => s.defaultTarget);
     
     if (defaultSource && defaultTarget) {
-      return `Defaults: ${chalk.green(defaultSource.name)} → ${chalk.blue(defaultTarget.name)}`;
+      const sourceColor = chalk.hex(getStoreColor(defaultSource.name));
+      const targetColor = chalk.hex(getStoreColor(defaultTarget.name));
+      return `Defaults: ${sourceColor(defaultSource.name)} → ${targetColor(defaultTarget.name)}`;
     } else if (defaultSource) {
-      return `Default source: ${chalk.green(defaultSource.name)}`;
+      const sourceColor = chalk.hex(getStoreColor(defaultSource.name));
+      return `Default source: ${sourceColor(defaultSource.name)}`;
     } else if (defaultTarget) {
-      return `Default target: ${chalk.blue(defaultTarget.name)}`;
+      const targetColor = chalk.hex(getStoreColor(defaultTarget.name));
+      return `Default target: ${targetColor(defaultTarget.name)}`;
     }
     
     return '';
