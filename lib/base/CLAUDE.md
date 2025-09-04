@@ -9,7 +9,7 @@ constructor(sourceClient, database, resourceType)
 ```
 
 ### Key Methods
-- `getCursor()`: Retrieve saved cursor for resumption
+- `getCursor(verbose)`: Retrieve saved cursor for resumption
 - `saveCursor(cursor)`: Save progress for resumable operations
 - `clearCursor()`: Clear saved cursor
 - `fetchPage(query, variables, dataPath)`: Execute GraphQL query and navigate to data
@@ -38,7 +38,7 @@ constructor(database, targetClient, resourceType)
 ```
 
 ### Key Methods
-- `getCursor()`: Retrieve saved cursor for resumption
+- `getCursor(verbose)`: Retrieve saved cursor for resumption
 - `saveCursor(cursor)`: Save progress for resumable operations
 - `clearCursor()`: Clear saved cursor
 - `executeMutation(mutation, variables, options)`: Execute GraphQL mutations with error handling
