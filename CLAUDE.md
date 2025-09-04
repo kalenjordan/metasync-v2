@@ -89,6 +89,7 @@ Two supported formats:
   accessToken: shpat_xxxxx
   defaultTarget: true
   protected: false
+  canDestroy: true  # Allow delete/reset operations with --force flag
 ```
 
 #### Format 2: Object Structure
@@ -120,6 +121,7 @@ defaultTarget: target-shop
 - `defaultSource`: `true` - Shop used as default source for syncs
 - `defaultTarget`: `true` - Shop used as default target for syncs
 - `protected`: `false` - Must be explicitly false to allow writes (default: true)
+- `canDestroy`: `true` - Higher-level permission for delete/reset operations (default: false)
 
 ### Configuration Management
 - Configuration is loaded via `lib/config.js`
