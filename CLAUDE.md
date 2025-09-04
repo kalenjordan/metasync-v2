@@ -41,7 +41,7 @@ For detailed CLI documentation, see `lib/cli/CLAUDE.md`
 ### Quick Examples
 ```bash
 ./cli.js sync --source demo --limit 1 --products    # Full pipeline
-./cli.js ingest --products                           # Ingestion only  
+./cli.js ingest --products                           # Ingestion only
 ./cli.js apply --products                            # Apply only
 ./cli.js graphql '<query>' -s <shop-name>           # GraphQL queries
 ```
@@ -63,3 +63,76 @@ lib/
 ```
 
 Each directory contains its own CLAUDE.md file with specific documentation for that module.
+
+## Configuration System
+
+Metasync uses YAML configuration files to manage shop credentials and settings. Configuration supports both global and local scopes.
+
+### Configuration File Locations
+- **Global**: `~/metasync.yaml` - System-wide shop configurations
+- **Local**: `.metasync.yaml` - Project-specific overrides (merged with global)
+
+### Configuration Structure
+
+Two supported formats:
+
+#### Format 1: Simple Array (Most Common)
+```yaml
+- name: demo-store
+  domain: demo-store.myshopify.com
+  accessToken: shpat_xxxxx
+  defaultSource: true
+  protected: true
+
+- name: target-store
+  domain: target-store.myshopify.com
+  accessToken: shpat_xxxxx
+  defaultTarget: true
+  protected: false
+```
+
+#### Format 2: Object Structure
+```yaml
+shops:
+  - name: source-shop
+    domain: source.myshopify.com
+    accessToken: shpat_xxxxx
+    defaultSource: true
+
+  - name: target-shop
+    domain: target.myshopify.com
+    accessToken: shpat_xxxxx
+    defaultTarget: true
+    protected: false
+
+defaultSource: source-shop
+defaultTarget: target-shop
+```
+
+### Shop Configuration Fields
+
+#### Required Fields
+- `name`: Unique identifier for the shop
+- `domain`: Full Shopify domain (e.g., `store.myshopify.com`)
+- `accessToken`: Custom app access token with required scopes
+
+#### Optional Fields
+- `defaultSource`: `true` - Shop used as default source for syncs
+- `defaultTarget`: `true` - Shop used as default target for syncs
+- `protected`: `false` - Must be explicitly false to allow writes (default: true)
+
+### Configuration Management
+- Configuration is loaded via `lib/config.js`
+- Local configs merge with and override global configs
+- Array format is automatically converted to object format internally
+- See `metasync.example.yaml` for a complete reference
+
+### Required Shopify Scopes
+Custom apps must have these scopes for full functionality:
+- `read_products`, `write_products`
+- `read_product_listings`, `write_product_listings`
+- `read_inventory`, `write_inventory`
+- `read_locations`, `write_locations`
+- `read_metaobjects`, `write_metaobjects`
+- `read_metaobject_definitions`, `write_metaobject_definitions`
+- `read_files`, `write_files`

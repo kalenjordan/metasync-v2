@@ -1,0 +1,82 @@
+# Example Metasync Configuration
+#
+# This file should be placed at ~/metasync.yaml (global) or .metasync.yaml (project-local)
+# 
+# Configuration supports two formats:
+# 1. Array of shops (shown below)
+# 2. Object with shops array and other settings
+
+# Format 1: Simple array of shops (most common)
+- name: demo-store
+  domain: demo-store.myshopify.com
+  accessToken: shpat_your_demo_access_token_here
+  defaultSource: true
+  # Optional: Mark as protected to prevent accidental writes (default: true)
+  protected: true
+
+- name: staging-store  
+  domain: staging-store.myshopify.com
+  accessToken: shpat_your_staging_access_token_here
+  defaultTarget: true
+  # Must be explicitly false to allow writes to this shop
+  protected: false
+
+- name: production-store
+  domain: production-store.myshopify.com
+  accessToken: shpat_your_production_access_token_here
+  # Production should typically remain protected
+  protected: true
+
+# Example of development/testing shops
+- name: dev-shop
+  domain: dev-shop.myshopify.com
+  accessToken: shpat_your_dev_access_token_here
+  protected: false
+
+---
+# Format 2: Object format (alternative structure)
+# You can also structure your config like this:
+
+shops:
+  - name: source-shop
+    domain: source.myshopify.com
+    accessToken: shpat_xxxxx
+    defaultSource: true
+    
+  - name: target-shop
+    domain: target.myshopify.com
+    accessToken: shpat_xxxxx
+    defaultTarget: true
+    protected: false
+
+# Global settings (when using object format)
+defaultSource: source-shop
+defaultTarget: target-shop
+
+# Configuration Notes:
+#
+# Required Fields:
+# - name: Unique identifier for the shop
+# - domain: Full shop domain (e.g., store.myshopify.com)
+# - accessToken: Access token from a custom Shopify app
+#
+# Optional Fields:
+# - defaultSource: true - This shop is used as default source for syncs
+# - defaultTarget: true - This shop is used as default target for syncs  
+# - protected: false - Must be explicitly false to allow writes (default: true)
+#
+# Access Token Requirements:
+# Your Shopify custom app must have these scopes:
+# - read_products, write_products
+# - read_product_listings, write_product_listings
+# - read_product_feeds, write_product_feeds
+# - read_inventory, write_inventory
+# - read_locations, write_locations
+# - read_metaobjects, write_metaobjects
+# - read_metaobject_definitions, write_metaobject_definitions
+# - read_files, write_files
+# - read_shipping, write_shipping
+#
+# Local Configuration (.metasync.yaml):
+# You can override global settings locally by creating .metasync.yaml in your project
+# Local configs are merged with global configs, with local taking precedence
